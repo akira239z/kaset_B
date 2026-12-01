@@ -735,6 +735,7 @@ extension SingletonPlayerWebView {
                 SingletonPlayerWebView.shared.webKitManager?.extensionHostWebViewDidFailNavigation(webView)
                 return
             }
+            MusicPlaybackIdleSuspender.shared.playbackDocumentDidLoad()
             guard WebPlaybackDocumentGeneration.isExpectedPlaybackURL(
                 webView.url,
                 host: "music.youtube.com"

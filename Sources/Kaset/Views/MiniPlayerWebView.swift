@@ -2062,4 +2062,28 @@ extension SingletonPlayerWebView {
         playerService.beginRestoredPlaybackLoad(autoResumeAfterSeek: shouldAutoResume)
         self.loadVideo(videoId: videoId, strategy: .forceFullPageWhenSameVideoId)
     }
+
+    var hasLoadedPlaybackDocument: Bool {
+        guard let webView else { return false }
+        return !WebPlaybackDocumentGeneration.isInternalBlankNavigation(webView.url)
+    }
+
+    func unloadIdlePlaybackDocument(defersPlayback: Bool) {
+        guard let webView, self.hasLoadedPlaybackDocument else { return }
+        self.coordinator?.playerService.updateAirPlayStatus(isConnected: false)
+        self.pauseSurvivingDocument(webView)
+        webView.evaluateJavaScript(WebPlaybackAudioOutput.stopScript, completionHandler: nil)
+        self.invalidateDocumentNavigationState()
+        self.cancelledDocumentNavigations.removeAll()
+        self.loadGeneration &+= 1
+        self.pendingRouterNavigation = nil
+        self.currentVideoId = nil
+        if defersPlayback {
+            self.coordinator?.playerService.deferRestoredPlaybackAfterNavigationFailure()
+        }
+        if let blankURL = self.beginBlankDocumentNavigation() {
+            webView.load(URLRequest(url: blankURL))
+        }
+        self.refreshInstalledUserScripts()
+    }
 }

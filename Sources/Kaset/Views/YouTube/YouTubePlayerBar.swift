@@ -141,7 +141,8 @@ struct YouTubePlayerBar: View {
                         font: .systemFont(ofSize: 13),
                         color: .labelColor,
                         height: 13,
-                        reduceMotion: self.reduceMotion
+                        reduceMotion: self.reduceMotion,
+                        isActive: self.youtubePlayer.isPlaying
                     )
                     .id(self.currentTitleIdentity)
 

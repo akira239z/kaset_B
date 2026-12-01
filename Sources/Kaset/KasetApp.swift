@@ -301,6 +301,14 @@ struct KasetApp: App {
                         self.equalizerService.retryStartIfEnabled()
                         self.playbackArbiter.musicDidStartPlaying()
                     }
+                    self.equalizerService.playbackActivityChanged(
+                        isActive: isPlaying || self.youtubePlayerService.isPlaying
+                    )
+                }
+                .onChange(of: self.youtubePlayerService.isPlaying) { _, isPlaying in
+                    self.equalizerService.playbackActivityChanged(
+                        isActive: isPlaying || self.playerService.isPlaying
+                    )
                 }
                 .onChange(of: self.youtubePlayerService.surfaceLocation) { _, location in
                     self.handleYouTubeSurfaceLocationChange(location)

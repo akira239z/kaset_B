@@ -7,9 +7,15 @@ struct PlayerBarMarqueeText: View {
     let color: NSColor
     let height: CGFloat
     let reduceMotion: Bool
+    var isActive = true
 
     var body: some View {
-        PlayerBarMarqueeLabel(text: self.text, font: self.font, color: self.color, reduceMotion: self.reduceMotion)
+        PlayerBarMarqueeLabel(
+            text: self.text,
+            font: self.font,
+            color: self.color,
+            reduceMotion: self.reduceMotion || !self.isActive
+        )
             .frame(height: self.height)
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .ignore)

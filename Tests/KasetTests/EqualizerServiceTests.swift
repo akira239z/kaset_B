@@ -31,7 +31,8 @@ struct EqualizerServiceTests {
         playbackProgress: @escaping @MainActor () -> TimeInterval = { 0 },
         hasCapturePermission: @escaping @MainActor () -> Bool = { true },
         requestCapturePermission: @escaping @MainActor () -> Bool = { true },
-        scanRetryInterval: Duration = .milliseconds(50)
+        scanRetryInterval: Duration = .milliseconds(50),
+        idleStopDelay: Duration = .seconds(30)
     ) -> TestHarness {
         let defaults = UserDefaults(suiteName: self.suiteName)!
         defaults.removePersistentDomain(forName: self.suiteName)
@@ -43,6 +44,7 @@ struct EqualizerServiceTests {
             hasCapturePermission: hasCapturePermission,
             requestCapturePermission: requestCapturePermission,
             scanRetryInterval: scanRetryInterval,
+            idleStopDelay: idleStopDelay,
             defaults: defaults
         )
         return TestHarness(service: service, mock: mock, defaults: defaults)
@@ -563,5 +565,84 @@ struct EqualizerServiceTests {
 
         #expect(didRetry)
         #expect(mock.startCallCount == baseline + 1)
+    }
+
+    @Test("The engine stops once nothing has played for the idle delay")
+    func engineStopsWhenPlaybackStaysIdle() async {
+        let harness = Self.makeService(idleStopDelay: .milliseconds(50))
+        let service = harness.service
+        let mock = harness.mock
+        service.setEnabled(true)
+        #expect(mock.startCallCount == 1)
+
+        let stopped = await self.waitUntil { !mock.isRunning }
+        #expect(stopped)
+        #expect(mock.stopCallCount == 1)
+        #expect(service.settings.isEnabled)
+        #expect(service.status == .standby)
+    }
+
+    @Test("The engine keeps running while music plays")
+    func engineKeepsRunningDuringPlayback() async {
+        let harness = Self.makeService(isPlaybackActive: { true }, idleStopDelay: .milliseconds(50))
+        let service = harness.service
+        let mock = harness.mock
+        service.setEnabled(true)
+
+        try? await Task.sleep(for: .milliseconds(250))
+        #expect(mock.isRunning)
+        #expect(mock.stopCallCount == 0)
+    }
+
+    @Test("Reported video playback keeps the engine running until all playback stops")
+    func reportedPlaybackActivityDefersIdleStop() async {
+        let harness = Self.makeService(idleStopDelay: .milliseconds(100))
+        let service = harness.service
+        let mock = harness.mock
+        service.playbackActivityChanged(isActive: true)
+        service.setEnabled(true)
+
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(mock.isRunning)
+        #expect(mock.stopCallCount == 0)
+
+        service.playbackActivityChanged(isActive: false)
+        let stopped = await self.waitUntil { !mock.isRunning }
+        #expect(stopped)
+    }
+
+    @Test("Playback resuming after an idle stop starts the engine again")
+    func playbackRestartsEngineAfterIdleStop() async {
+        let playback = PlayingProbe()
+        playback.isPlaying = false
+        let harness = Self.makeService(
+            isPlaybackActive: { playback.isPlaying },
+            idleStopDelay: .milliseconds(50)
+        )
+        let service = harness.service
+        let mock = harness.mock
+        service.setEnabled(true)
+        let stopped = await self.waitUntil { !mock.isRunning }
+        #expect(stopped)
+
+        playback.isPlaying = true
+        service.retryStartIfEnabled()
+        service.playbackActivityChanged(isActive: true)
+        let restarted = await self.waitUntil { mock.isRunning && mock.startCallCount == 2 }
+        #expect(restarted)
+        #expect(service.status == .active)
+    }
+
+    @Test("Disabling the EQ cancels a pending idle stop")
+    func disablingCancelsIdleStop() async {
+        let harness = Self.makeService(idleStopDelay: .milliseconds(100))
+        let service = harness.service
+        let mock = harness.mock
+        service.setEnabled(true)
+        service.setEnabled(false)
+        let stopsAfterDisable = mock.stopCallCount
+
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(mock.stopCallCount == stopsAfterDisable)
     }
 }

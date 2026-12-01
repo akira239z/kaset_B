@@ -287,7 +287,7 @@ class QueueTableCellView: NSView {
             self.suggestedIndicator.isHidden = true
 
             if self.waveformView == nil {
-                let waveView = WaveformView(frame: NSRect(x: 0, y: 0, width: 24, height: 16))
+                let waveView = EqualizerBarsView(frame: NSRect(x: 0, y: 0, width: 24, height: 16))
                 waveView.translatesAutoresizingMaskIntoConstraints = false
                 self.waveformView = waveView
                 self.indicatorContainer.addSubview(waveView)
@@ -299,15 +299,23 @@ class QueueTableCellView: NSView {
                 ])
             }
 
-            if let waveView = self.waveformView as? WaveformView {
+            if let waveView = self.waveformView as? EqualizerBarsView {
                 waveView.isHidden = false
-                waveView.isAnimating = isPlaying
-                waveView.tintColor = isPlaying ? NSColor.systemRed : NSColor.tertiaryLabelColor
+                waveView.configure(EqualizerBarsView.Configuration(
+                    isAnimating: isPlaying,
+                    reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+                    barCount: 3,
+                    spacing: 2,
+                    barWidth: 3,
+                    cornerRadius: 1,
+                    color: isPlaying ? .systemRed : .tertiaryLabelColor
+                ))
             }
 
             self.layer?.backgroundColor = NSColor.systemRed.withAlphaComponent(0.1).cgColor
         } else {
-            self.waveformView?.isHidden = true
+            self.waveformView?.removeFromSuperview()
+            self.waveformView = nil
             if self.isSuggested {
                 self.indicatorLabel.isHidden = true
                 self.suggestedIndicator.isHidden = false
@@ -346,112 +354,5 @@ class QueueTableCellView: NSView {
         self.suggestedIndicator.isHidden = true
         self.isSuggested = false
         self.layer?.backgroundColor = NSColor.clear.cgColor
-    }
-}
-
-class WaveformView: NSView {
-    var isAnimating: Bool = false {
-        didSet {
-            self.updateAnimation()
-        }
-    }
-
-    var tintColor: NSColor = .systemRed {
-        didSet {
-            self.layer?.sublayers?.forEach { $0.backgroundColor = self.tintColor.cgColor }
-        }
-    }
-
-    private var timer: Timer?
-    private var bars: [CALayer] = []
-    private var startTime: CFTimeInterval = 0
-
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        self.setupBars()
-    }
-
-    required init?(coder: NSCoder) {
-        super.init(coder: coder)
-        self.setupBars()
-    }
-
-    private func setupBars() {
-        self.wantsLayer = true
-        self.layer?.backgroundColor = NSColor.clear.cgColor
-
-        let barWidth: CGFloat = 3
-        let barSpacing: CGFloat = 2
-        let totalWidth = CGFloat(3) * barWidth + CGFloat(2) * barSpacing
-        let startX = (self.bounds.width - totalWidth) / 2
-
-        for i in 0 ..< 3 {
-            let bar = CALayer()
-            bar.backgroundColor = self.tintColor.cgColor
-            bar.cornerRadius = 1
-            bar.frame = NSRect(
-                x: startX + CGFloat(i) * (barWidth + barSpacing),
-                y: self.bounds.height / 2 - 4,
-                width: barWidth,
-                height: 8
-            )
-            self.layer?.addSublayer(bar)
-            self.bars.append(bar)
-        }
-    }
-
-    private func updateAnimation() {
-        if self.isAnimating {
-            self.startAnimation()
-        } else {
-            self.stopAnimation()
-            for bar in self.bars {
-                bar.frame.size.height = 8
-                bar.frame.origin.y = (self.bounds.height - 8) / 2
-            }
-        }
-    }
-
-    private func startAnimation() {
-        guard self.timer == nil else { return }
-
-        self.startTime = CACurrentMediaTime()
-
-        let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.updateBars()
-            }
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
-    }
-
-    private func stopAnimation() {
-        self.timer?.invalidate()
-        self.timer = nil
-    }
-
-    private func updateBars() {
-        guard self.isAnimating else { return }
-
-        let elapsed = CACurrentMediaTime() - self.startTime
-        let barHeights: [CGFloat] = [
-            4 + 8 * CGFloat(abs(sin(elapsed * 4))),
-            4 + 10 * CGFloat(abs(sin(elapsed * 3 + 1))),
-            4 + 6 * CGFloat(abs(sin(elapsed * 5 + 2))),
-        ]
-
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        for (i, bar) in self.bars.enumerated() {
-            let height = min(barHeights[i], self.bounds.height)
-            bar.frame.size.height = height
-            bar.frame.origin.y = (self.bounds.height - height) / 2
-        }
-        CATransaction.commit()
-    }
-
-    isolated deinit {
-        self.stopAnimation()
     }
 }

@@ -45,6 +45,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         self.registerForSleepWakeNotifications()
 
+        if !UITestConfig.isRunningUnitTests, !UITestConfig.isUITestMode, let playerService = self.playerService {
+            MusicPlaybackIdleSuspender.shared.start(playerService: playerService)
+        }
+
         if !UITestConfig.isRunningUnitTests, !UITestConfig.isUITestMode {
             ExtensionsManager.shared.startAutomaticUpdates()
         }
@@ -101,6 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DiagnosticsLogger.player.info("System going to sleep, pausing playback")
             SingletonPlayerWebView.shared.pause()
         }
+        MusicPlaybackIdleSuspender.shared.suspendNow(trigger: .systemSleep)
     }
 
     @objc private func systemDidWake(_: Notification) {

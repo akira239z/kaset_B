@@ -218,7 +218,8 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
                 font: .systemFont(ofSize: 13),
                 color: .labelColor,
                 height: 13,
-                reduceMotion: self.reduceMotion
+                reduceMotion: self.reduceMotion,
+                isActive: self.playerService.isPlaying
             )
             .id(self.currentTitleIdentity)
             .overlay {

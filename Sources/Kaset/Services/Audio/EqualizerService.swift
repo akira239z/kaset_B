@@ -44,8 +44,13 @@ final class EqualizerService {
 
     @ObservationIgnored private var scanRetryTask: Task<Void, Never>?
 
+    @ObservationIgnored private var idleStopTask: Task<Void, Never>?
+
+    @ObservationIgnored private var isReportedPlaybackActive = false
+
     private var scanRetryCount: Int = 0
     private let scanRetryInterval: Duration
+    private let idleStopDelay: Duration
 
     private let isPlaybackActive: @MainActor () -> Bool
 
@@ -77,6 +82,7 @@ final class EqualizerService {
         hasCapturePermission: @escaping @MainActor () -> Bool = { CGPreflightScreenCaptureAccess() },
         requestCapturePermission: @escaping @MainActor () -> Bool = { CGRequestScreenCaptureAccess() },
         scanRetryInterval: Duration = .seconds(2),
+        idleStopDelay: Duration = .seconds(30),
         defaults: UserDefaults = .standard
     ) {
         self.engine = engine
@@ -86,6 +92,7 @@ final class EqualizerService {
         self.hasCapturePermission = hasCapturePermission
         self.requestCapturePermission = requestCapturePermission
         self.scanRetryInterval = scanRetryInterval
+        self.idleStopDelay = idleStopDelay
         self.defaults = defaults
         self.settings = Self.loadPersistedSettings(from: defaults)
         self.syncEngine()
@@ -175,7 +182,43 @@ final class EqualizerService {
         self.syncEngine()
     }
 
+    func playbackActivityChanged(isActive: Bool) {
+        self.isReportedPlaybackActive = isActive
+        if isActive {
+            self.idleStopTask?.cancel()
+            self.idleStopTask = nil
+        } else {
+            self.scheduleIdleStopIfNeeded()
+        }
+    }
+
+    private var isAnyPlaybackActive: Bool {
+        self.isReportedPlaybackActive || self.isPlaybackActive()
+    }
+
+    private func scheduleIdleStopIfNeeded() {
+        guard self.engine.isRunning, !self.isAnyPlaybackActive else { return }
+        self.idleStopTask?.cancel()
+        let delay = self.idleStopDelay
+        self.idleStopTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: delay)
+            } catch {
+                return
+            }
+            guard let self, self.engine.isRunning, !self.isAnyPlaybackActive else { return }
+            self.idleStopTask = nil
+            self.logger.info("playback idle; stopping equalizer engine so the audio device can sleep")
+            self.retryTask?.cancel()
+            self.verificationTask?.cancel()
+            self.scanRetryTask?.cancel()
+            self.engine.stop()
+        }
+    }
+
     func retryStartIfEnabled() {
+        self.idleStopTask?.cancel()
+        self.idleStopTask = nil
         guard self.settings.isEnabled, self.isFeatureAvailable(), !self.engine.isRunning else { return }
         self.scanRetryCount = 0
         self.scanRetryTask?.cancel()
@@ -253,6 +296,8 @@ final class EqualizerService {
             self.verificationTask?.cancel()
             self.deviceChangeTask?.cancel()
             self.scanRetryTask?.cancel()
+            self.idleStopTask?.cancel()
+            self.idleStopTask = nil
             self.engine.stop()
             self.lastFailure = nil
         }
@@ -283,6 +328,7 @@ final class EqualizerService {
             self.scanRetryCount = 0
             self.engine.apply(settings: self.settings)
             self.scheduleTapVerification()
+            self.scheduleIdleStopIfNeeded()
         case let .failure(failure):
             if failure.isWaitingForPlayback {
                 self.lastFailure = nil

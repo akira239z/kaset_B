@@ -427,6 +427,25 @@ func applicationShouldHandleReopen(_:, hasVisibleWindows:) -> Bool {
 | Click dock icon | Window reappears, same audio |
 | Quit app (⌘Q) | App terminates, audio stops |
 
+### Idle Unload
+
+When music has not been playing for 5 minutes (1 minute in Low Power Mode), or
+immediately when the display or system sleeps while nothing plays,
+`MusicPlaybackIdleSuspender` replaces the hidden YouTube Music page with a blank
+document and defers the current track through
+`deferRestoredPlaybackAfterNavigationFailure()`. The next play reloads the same
+video, seeks to the saved position, and resumes. Video surfaces and AirPlay
+sessions are never unloaded. The equalizer engine also stops after 30 seconds
+without playback and restarts on the next play. See
+[ADR-0032](adr/0032-idle-power-management.md).
+
+| Action | Result |
+|--------|--------|
+| Pause for under 5 minutes, then play | Instant resume |
+| Pause for 5+ minutes, then play | Page reloads, resumes at the saved position |
+| Close the lid while paused or playing | Page unloads before sleep |
+| `defaults write com.sertacozercan.Kaset kaset.playback.idleUnloadDelaySeconds -float 0` | Disables idle unloading |
+
 ## JavaScript Bridge
 
 ### Observer Script

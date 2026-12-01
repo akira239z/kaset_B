@@ -32,6 +32,10 @@ struct YouTubeWatchView: View {
         return min(max(self.youtubePlayer.progress / self.youtubePlayer.duration, 0), 1)
     }
 
+    private var isAmbientBackdropAnimating: Bool {
+        self.youtubePlayer.currentVideo?.videoId == self.video.videoId && self.youtubePlayer.isPlaying
+    }
+
     private var ambientStoryboardSpec: String? {
         guard self.youtubePlayer.currentVideo?.videoId == self.video.videoId else {
             return nil
@@ -92,7 +96,8 @@ struct YouTubeWatchView: View {
             thumbnailURL: self.video.thumbnailURL,
             style: self.ambientStyle,
             liveFraction: self.ambientLiveFraction,
-            storyboardSpec: self.ambientStoryboardSpec
+            storyboardSpec: self.ambientStoryboardSpec,
+            isPlaying: self.isAmbientBackdropAnimating
         )
         .navigationTitle(String(localized: ""))
         .toolbarBackgroundVisibility(.hidden, for: .automatic)

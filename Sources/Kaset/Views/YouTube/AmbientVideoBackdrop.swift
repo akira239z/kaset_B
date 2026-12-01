@@ -8,6 +8,7 @@ struct AmbientVideoBackdrop: View {
     let style: AmbientBackdropStyle
     var liveFraction: Double?
     var storyboardSpec: String?
+    var isPlaying = true
 
     @State private var palette: ColorExtractor.ColorPalette = .default
     @State private var thumbnailSwatches: [Color] = []
@@ -76,7 +77,7 @@ struct AmbientVideoBackdrop: View {
             if style == .soft || self.reduceMotion {
                 self.auroraLayer(size: geo.size, time: nil)
             } else {
-                TimelineView(.periodic(from: .now, by: Self.animatedTimelineInterval)) { timeline in
+                TimelineView(.animation(minimumInterval: Self.animatedTimelineInterval, paused: !self.isPlaying)) { timeline in
                     self.auroraLayer(
                         size: geo.size,
                         time: timeline.date.timeIntervalSinceReferenceDate
@@ -419,7 +420,8 @@ extension View {
         thumbnailURL: URL?,
         style: AmbientBackdropStyle,
         liveFraction: Double?,
-        storyboardSpec: String?
+        storyboardSpec: String?,
+        isPlaying: Bool = true
     ) -> some View {
         self.background {
             AmbientVideoBackdrop(
@@ -427,7 +429,8 @@ extension View {
                 thumbnailURL: thumbnailURL,
                 style: style,
                 liveFraction: liveFraction,
-                storyboardSpec: storyboardSpec
+                storyboardSpec: storyboardSpec,
+                isPlaying: isPlaying
             )
             .ignoresSafeArea()
         }
