@@ -16,11 +16,11 @@ struct PlayerBarMarqueeText: View {
             color: self.color,
             reduceMotion: self.reduceMotion || !self.isActive
         )
-            .frame(height: self.height)
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: self.text))
-            .accessibilityAddTraits(.isStaticText)
+        .frame(height: self.height)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: self.text))
+        .accessibilityAddTraits(.isStaticText)
     }
 }
 

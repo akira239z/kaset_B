@@ -96,7 +96,7 @@ final class MusicPlaybackIdleSuspender {
 
     @discardableResult
     func suspendNow(trigger: Trigger) -> Bool {
-        guard let playerService else { return false }
+        guard let playerService, self.currentIdleDelay() != nil else { return false }
         let treatsPlaybackAsPaused = trigger == .systemSleep
         let conditions = self.conditions(for: playerService, treatingPlaybackAsPaused: treatsPlaybackAsPaused)
         guard Self.decision(for: conditions) == .suspend else { return false }

@@ -76,7 +76,8 @@ The delay can be overridden without UI for testing or personal preference:
 defaults write com.sertacozercan.Kaset kaset.playback.idleUnloadDelaySeconds -float 120
 ```
 
-A value of `0` or less disables idle unloading. Low Power Mode still caps a
+A value of `0` or less disables idle unloading, including the display-sleep and
+system-sleep triggers. Low Power Mode still caps a
 positive override at one minute. No settings UI was added, to avoid a new
 localized string across every catalog locale for a power-user knob.
 
@@ -86,8 +87,8 @@ localized string across every catalog locale for a power-user knob.
 30 seconds after any engine start that happens while nothing plays (launch,
 output device changes, or adjusting EQ settings while paused). `KasetApp` reports
 combined music and YouTube activity through `playbackActivityChanged(isActive:)`
-so the EQ is not cut off under a playing YouTube video. The existing
-`retryStartIfEnabled()` hook on music playback restarts the engine. The status
+so the EQ is not cut off under a playing YouTube video. `retryStartIfEnabled()`
+restarts the engine when either music or YouTube playback starts. The status
 reads `.standby` while stopped, which the settings UI already handles.
 
 ### Animate the queue bars in Core Animation

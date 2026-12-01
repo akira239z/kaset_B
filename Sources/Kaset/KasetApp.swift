@@ -306,6 +306,9 @@ struct KasetApp: App {
                     )
                 }
                 .onChange(of: self.youtubePlayerService.isPlaying) { _, isPlaying in
+                    if isPlaying {
+                        self.equalizerService.retryStartIfEnabled()
+                    }
                     self.equalizerService.playbackActivityChanged(
                         isActive: isPlaying || self.playerService.isPlaying
                     )

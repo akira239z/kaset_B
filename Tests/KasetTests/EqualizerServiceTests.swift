@@ -645,4 +645,22 @@ struct EqualizerServiceTests {
         try? await Task.sleep(for: .milliseconds(300))
         #expect(mock.stopCallCount == stopsAfterDisable)
     }
+
+    @Test("Video playback after an idle stop starts the engine again")
+    func videoPlaybackRestartsEngineAfterIdleStop() async {
+        let harness = Self.makeService(idleStopDelay: .milliseconds(50))
+        let service = harness.service
+        let mock = harness.mock
+        service.setEnabled(true)
+        let stopped = await self.waitUntil { !mock.isRunning }
+        #expect(stopped)
+
+        service.retryStartIfEnabled()
+        service.playbackActivityChanged(isActive: true)
+        let restarted = await self.waitUntil { mock.isRunning && mock.startCallCount == 2 }
+        #expect(restarted)
+
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(mock.isRunning)
+    }
 }
