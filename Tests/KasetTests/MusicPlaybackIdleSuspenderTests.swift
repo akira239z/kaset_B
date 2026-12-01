@@ -87,8 +87,8 @@ struct MusicPlaybackIdleSuspenderTests {
         #expect(!detached.hasLoadedPlaybackDocument)
     }
 
-    @Test("After an unload, pressing play reloads the same track at the saved position")
-    func unloadedTrackResumesFromSavedPosition() {
+    @Test("The deferral used by an unload keeps the track and position for the next play")
+    func unloadDeferralKeepsTrackAndPosition() {
         let playerService = PlayerService()
         defer { playerService.clearRestoredPlaybackSessionState() }
         let song = TestFixtures.makeSong(id: "idle-unload-video")
